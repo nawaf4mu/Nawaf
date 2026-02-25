@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#0f0c29">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>حاسبة المستقبل</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-color: #0f0c29;
+            --glass-bg: rgba(20, 20, 35, 0.75);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --accent-color: #00d2ff;
+            --accent-secondary: #7000ff;
+            --text-primary: #ffffff;
+            --text-secondary: #8e9aaf;
+            --btn-bg: rgba(255, 255, 255, 0.05);
+            --btn-active: rgba(255, 255, 255, 0.15);
+            --safe-area-bottom: env(safe-area-inset-bottom);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none; /* منع تحديد النصوص */
+            -webkit-tap-highlight-color: transparent; /* إزالة لون النقر الأزرق في أندرويد */
+            touch-action: manipulation; /* تحسين استجابة اللمس */
+        }
+
+        body {
+            font-family: 'Tajawal', sans-serif;
+            background: var(--bg-color);
+            height: 100vh;
+            /* منع التمرير في الصفحة الخلفية */
+            overflow: hidden; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        /* الخلفية المتحركة */
+        .aurora-bg {
+            position: absolute;
+            width: 200vw;
+            height: 200vh;
+            background: radial-gradient(circle at 50% 50%, rgba(58, 123, 213, 0.2), transparent 60%),
+                        radial-gradient(circle at 80% 20%, rgba(0, 210, 255, 0.15), transparent 50%);
+            animation: spin 30s linear infinite;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        /* حاوية التطبيق */
+        .app-container {
+            width: 100%;
+            height: 100%;
+            max-width: 450px; /* حد أقصى للأجهزة اللوحية */
+            background: var(--glass-bg);
+            backdrop-filter: blur(30px);
+            -webkit-backdrop-filter: blur(30px);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            box-shadow: 0 0 50px rgba(0,0,0,0.5);
+        }
+
+        /* الشريط العلوي */
+        .top-bar {
+            padding: 15px 20px;
+            padding-top: max(15px, env(safe-area-inset-top));
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        .icon-btn {
+            padding: 8px;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .icon-btn:active { background: rgba(255,255,255,0.1); color: #fff; }
+        .mode-active { color: var(--accent-color); font-weight: bold; }
+
+        /* منطقة الشاشة */
+        .screen-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            padding: 20px;
+            text-align: left; /* الأرقام دائماً من اليسار لليمين */
+            direction: ltr; 
+            word-break: break-all;
+        }
+
+        .history-text {
+            color: var(--text-secondary);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.1rem;
+            min-height: 25px;
+            margin-bottom: 5px;
+            opacity: 0.7;
+        }
+
+        .current-text {
+            color: var(--text-primary);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 3.5rem;
+            font-weight: 300;
+            line-height: 1.1;
+            transition: font-size 0.2s;
+        }
+
+        /* لوحة المفاتيح */
+        .keypad-container {
+            padding: 20px;
+            padding-bottom: max(20px, var(--safe-area-bottom));
+            background: rgba(0,0,0,0.2);
+            border-top-left-radius: 30px;
+            border-top-right-radius: 30px;
+            border-top: 1px solid var(--glass-border);
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+        }
+
+        .sci-row {
+            display: none; /* مخفية افتراضياً */
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        button {
+            height: 65px; /* ارتفاع مناسب للإصبع */
+            border-radius: 20px;
+            border: none;
+            background: var(--btn-bg);
+            color: #fff;
+            font-size: 1.4rem;
+            font-family: 'JetBrains Mono', sans-serif;
+            cursor: pointer;
+            transition: transform 0.1s, background 0.2s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* تأثير النقر (Ripple effect sim) */
+        button:active {
+            transform: scale(0.95);
+            background: var(--btn-active);
+        }
+
+        .btn-op { color: var(--accent-color); font-weight: 600; font-size: 1.6rem; }
+        .btn-ac { color: #ff5e5e; font-weight: 600; }
+        .btn-eq {
+            background: linear-gradient(135deg, var(--accent-secondary), var(--accent-color));
+            font-weight: bold;
+            box-shadow: 0 4px 15px rgba(0, 210, 255, 0.3);
+        }
+
+        /* لوحة السجل (Overlay) */
+        .history-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(15, 12, 41, 0.95);
+            backdrop-filter: blur(10px);
+            z-index: 100;
+            transform: translateY(100%);
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            padding-top: max(20px, env(safe-area-inset-top));
+        }
+
+        .history-overlay.open { transform: translateY(0); }
+
+        .history-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            border-bottom: 1px solid var(--glass-border);
+            padding-bottom: 15px;
+        }
+
+        .history-list {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .history-item {
+            padding: 15px;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            cursor: pointer;
+        }
+        .history-item:active { background: rgba(255,255,255,0.05); }
+
+        /* إشعار النسخ */
+        .toast {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.9);
+            background: rgba(255,255,255,0.9);
+            color: #000;
+            padding: 10px 20px;
+            border-radius: 25px;
+            font-weight: bold;
+            opacity: 0;
+            pointer-events: none;
+            transition: 0.3s;
+            z-index: 200;
+        }
+        .toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+    </style>
+</head>
+<body>
+
+    <div class="aurora-bg"></div>
+    <div class="toast" id="toast">تم النسخ بنجاح</div>
+
+    <div class="app-container">
+        <div class="top-bar">
+            <div class="icon-btn" id="sci-toggle" onclick="toggleSci()">
+                <span>ƒx</span>
+                <span style="font-size: 0.8em">علمي</span>
+            </div>
+            <div class="icon-btn" onclick="toggleHistory()">
+                <span style="font-size: 0.8em">السجل</span>
+                <svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M8 3.5a.5.5 0 0 0-1 0V9a.5.5 0 0 0 .252.434l3.5 2a.5.5 0 0 0 .496-.868L8 8.71V3.5z"/><path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16zm7-8A7 7 0 1 1 1 8a7 7 0 0 1 14 0z"/></svg>
+            </div>
+        </div>
+
+        <div class="screen-area">
+            <div class="history-text" id="prev-op"></div>
+            <div class="current-text" id="curr-op" onclick="copyResult()">0</div>
+        </div>
+
+        <div class="keypad-container">
+            <div class="sci-row" id="sci-row">
+                <button class="btn-op" onclick="handleMath('sin')" style="font-size:1rem">sin</button>
+                <button class="btn-op" onclick="handleMath('cos')" style="font-size:1rem">cos</button>
+                <button class="btn-op" onclick="handleMath('sqrt')">√</button>
+                <button class="btn-op" onclick="handleMath('pow')">x²</button>
+            </div>
+
+            <div class="grid">
+                <button class="btn-ac" onclick="clearAll()">AC</button>
+                <button class="btn-op" onclick="deleteNum()">⌫</button>
+                <button class="btn-op" onclick="chooseOperation('%')">%</button>
+                <button class="btn-op" onclick="chooseOperation('/')">÷</button>
+
+                <button onclick="appendNumber(7)">7</button>
+                <button onclick="appendNumber(8)">8</button>
+                <button onclick="appendNumber(9)">9</button>
+                <button class="btn-op" onclick="chooseOperation('*')">×</button>
+
+                <button onclick="appendNumber(4)">4</button>
+                <button onclick="appendNumber(5)">5</button>
+                <button onclick="appendNumber(6)">6</button>
+                <button class="btn-op" onclick="chooseOperation('-')">-</button>
+
+                <button onclick="appendNumber(1)">1</button>
+                <button onclick="appendNumber(2)">2</button>
+                <button onclick="appendNumber(3)">3</button>
+                <button class="btn-op" onclick="chooseOperation('+')">+</button>
+
+                <button onclick="appendNumber(0)" style="grid-column: span 2; border-radius: 20px;">0</button>
+                <button onclick="appendNumber('.')">.</button>
+                <button class="btn-eq" onclick="compute()">=</button>
+            </div>
+        </div>
+
+        <div class="history-overlay" id="history-overlay">
+            <div class="history-header">
+                <h2 style="color:#fff;">سجل العمليات</h2>
+                <div class="icon-btn" onclick="toggleHistory()" style="background:rgba(255,255,255,0.1)">✕</div>
+            </div>
+            <div class="history-list" id="history-list">
+                </div>
+            <button onclick="clearHistory()" style="margin-top:15px; background:rgba(255,50,50,0.2); color:#ffaaaa; padding:15px; border-radius:15px; border:none; width:100%;">مسح السجل</button>
+        </div>
+    </div>
+
+    <script>
+        let currentOperand = '';
+        let previousOperand = '';
+        let operation = undefined;
+        let history = [];
+
+        const currText = document.getElementById('curr-op');
+        const prevText = document.getElementById('prev-op');
+        const historyList = document.getElementById('history-list');
+
+        // تحديث حجم الخط ديناميكياً بناءً على طول الرقم
+        function adjustFontSize() {
+            const len = currentOperand.length;
+            if (len > 10) currText.style.fontSize = '2rem';
+            else if (len > 7) currText.style.fontSize = '2.5rem';
+            else currText.style.fontSize = '3.5rem';
+        }
+
+        function updateDisplay() {
+            currText.innerText = formatNumber(currentOperand) || '0';
+            adjustFontSize();
+            if (operation != null) {
+                prevText.innerText = `${formatNumber(previousOperand)} ${operation}`;
+            } else {
+                prevText.innerText = '';
+            }
+        }
+
+        function appendNumber(num) {
+            if (num === '.' && currentOperand.includes('.')) return;
+            if (currentOperand.length > 12) return; // منع الأرقام الطويلة جداً
+            currentOperand = currentOperand.toString() + num.toString();
+            updateDisplay();
+            vibrate();
+        }
+
+        function chooseOperation(op) {
+            if (currentOperand === '') return;
+            if (previousOperand !== '') compute();
+            operation = op;
+            previousOperand = currentOperand;
+            currentOperand = '';
+            updateDisplay();
+            vibrate();
+        }
+
+        function compute() {
+            let computation;
+            const prev = parseFloat(previousOperand);
+            const current = parseFloat(currentOperand);
+            if (isNaN(prev) || isNaN(current)) return;
+
+            switch (operation) {
+                case '+': computation = prev + current; break;
+                case '-': computation = prev - current; break;
+                case '*': computation = prev * current; break;
+                case '/': 
+                    if(current === 0) return; 
+                    computation = prev / current; break;
+                case '%': computation = prev % current; break;
+                default: return;
+            }
+
+            // إصلاح دقة الأرقام العشرية
+            computation = Math.round(computation * 1000000000) / 1000000000;
+
+            addToHistory(`${formatNumber(prev)} ${operation} ${formatNumber(current)}`, computation);
+            
+            currentOperand = computation;
+            operation = undefined;
+            previousOperand = '';
+            updateDisplay();
+            vibrate(true); // اهتزاز أقوى عند النتيجة
+        }
+
+        function handleMath(type) {
+            const current = parseFloat(currentOperand);
+            if (isNaN(current)) return;
+            let res, symbol;
+
+            switch(type) {
+                case 'sin': res = Math.sin(current); symbol = `sin(${current})`; break;
+                case 'cos': res = Math.cos(current); symbol = `cos(${current})`; break;
+                case 'sqrt': res = Math.sqrt(current); symbol = `√${current}`; break;
+                case 'pow': res = Math.pow(current, 2); symbol = `${current}²`; break;
+            }
+            
+            res = Math.round(res * 1000000000) / 1000000000;
+            addToHistory(symbol, res);
+            currentOperand = res;
+            updateDisplay();
+            vibrate();
+        }
+
+        function deleteNum() {
+            currentOperand = currentOperand.toString().slice(0, -1);
+            updateDisplay();
+            vibrate();
+        }
+
+        function clearAll() {
+            currentOperand = '';
+            previousOperand = '';
+            operation = undefined;
+            updateDisplay();
+            vibrate();
+        }
+
+        // --- المساعدات ---
+
+        function formatNumber(num) {
+            const n = parseFloat(num);
+            if (isNaN(n)) return '';
+            return n.toLocaleString('en-US', { maximumFractionDigits: 8 });
+        }
+
+        function vibrate(strong = false) {
+            // التحقق من دعم المتصفح للاهتزاز (يعمل على أندرويد بشكل أساسي)
+            if (navigator.vibrate) {
+                navigator.vibrate(strong ? 15 : 5);
+            }
+        }
+
+        // --- واجهة المستخدم ---
+
+        function toggleSci() {
+            const row = document.getElementById('sci-row');
+            const btn = document.getElementById('sci-toggle');
+            if (row.style.display === 'grid') {
+                row.style.display = 'none';
+                btn.classList.remove('mode-active');
+            } else {
+                row.style.display = 'grid';
+                btn.classList.add('mode-active');
+            }
+            vibrate();
+        }
+
+        function toggleHistory() {
+            document.getElementById('history-overlay').classList.toggle('open');
+            vibrate();
+        }
+
+        function addToHistory(desc, result) {
+            history.unshift({ desc, result });
+            if(history.length > 20) history.pop();
+            renderHistory();
+        }
+
+        function renderHistory() {
+            historyList.innerHTML = '';
+            history.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'history-item';
+                div.innerHTML = `<span style="font-size:0.9rem; color:#888">${item.desc}</span>
+                                 <span style="font-size:1.4rem; color:#00d2ff; font-family:'JetBrains Mono'">= ${formatNumber(item.result)}</span>`;
+                div.onclick = () => {
+                    currentOperand = item.result;
+                    updateDisplay();
+                    toggleHistory();
+                };
+                historyList.appendChild(div);
+            });
+        }
+
+        function clearHistory() {
+            history = [];
+            renderHistory();
+            vibrate();
+        }
+
+        function copyResult() {
+            if (!currentOperand) return;
+            navigator.clipboard.writeText(currentOperand).then(() => {
+                const toast = document.getElementById('toast');
+                toast.classList.add('show');
+                setTimeout(() => toast.classList.remove('show'), 2000);
+                vibrate(true);
+            });
+        }
+
+    </script>
+</body>
+</html>
+
